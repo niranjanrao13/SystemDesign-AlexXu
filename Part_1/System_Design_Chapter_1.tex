@@ -1,0 +1,183 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=0.68in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\usepackage{titlesec}
+\usepackage{hyperref}
+\usepackage{parskip}
+
+\hypersetup{
+  pdftitle={System Design Chapter 1},
+  pdfauthor={},
+  colorlinks=false,
+  pdfborder={0 0 0}
+}
+
+\definecolor{accent}{HTML}{1F4E79}
+\definecolor{soft}{HTML}{EEF4F8}
+\definecolor{ink}{HTML}{202428}
+
+\color{ink}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.35em,itemsep=1pt,topsep=2pt}
+\setlist[enumerate]{leftmargin=1.55em,itemsep=1pt,topsep=2pt}
+\titleformat{\section}{\large\bfseries\color{accent}}{}{0pt}{}[\vspace{-3pt}\color{accent}\rule{\linewidth}{0.5pt}]
+\titlespacing*{\section}{0pt}{7pt}{4pt}
+\titleformat{\subsection}{\normalsize\bfseries\color{accent}}{}{0pt}{}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+
+\tikzset{
+  box/.style={draw=accent, rounded corners=2pt, minimum height=7mm, minimum width=18mm, align=center, fill=soft},
+  smallbox/.style={draw=accent, rounded corners=2pt, minimum height=6mm, minimum width=15mm, align=center, fill=soft},
+  lbnode/.style={diamond, draw=accent, aspect=1.7, align=center, inner sep=1.5pt, fill=soft},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=ink},
+  biarr/.style={<->, >=Latex, thick, draw=ink}
+}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries\color{accent} System Design Chapter 1}
+\end{center}
+\vspace{-4pt}
+
+\section{Basic Request Flow}
+
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[box] (client1) at (0,0.85) {User / Client};
+  \node[box] (dns) at (5.2,0.85) {DNS};
+  \node[box] (client2) at (0,-0.85) {User / Client};
+  \node[box] (server) at (5.2,-0.85) {Server};
+
+  \draw[arr] ([yshift=2.2mm]client1.east) -- node[above]{1. \texttt{api.website.com}} ([yshift=2.2mm]dns.west);
+  \draw[arr] ([yshift=-2.2mm]dns.west) -- node[below]{2. IP address} ([yshift=-2.2mm]client1.east);
+  \draw[arr] ([yshift=2.2mm]client2.east) -- node[above]{3. IP address} ([yshift=2.2mm]server.west);
+  \draw[arr] ([yshift=-2.2mm]server.west) -- node[below]{4. HTML page + JSON response} ([yshift=-2.2mm]client2.east);
+\end{tikzpicture}
+\end{center}
+
+When the user base grows, more servers are needed.
+
+\section{Choosing a Database}
+
+\begin{itemize}
+  \item \textbf{Relational (SQL):} stable; joins are supported.
+  \item \textbf{Non-relational (NoSQL):} joins are usually not supported.
+    \begin{itemize}
+      \item Key-value stores
+      \item Graph stores
+      \item Column stores
+      \item Document stores
+    \end{itemize}
+\end{itemize}
+
+Use a non-relational database when you need low latency, unstructured data, or frequent serialization and deserialization.
+
+\section{Scaling}
+
+\begin{minipage}[t]{0.48\linewidth}
+\subsection{Vertical scaling}
+\begin{itemize}
+  \item Easy to do.
+  \item Has a hard limit.
+  \item If the server goes down, so does the website.
+\end{itemize}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\subsection{Horizontal scaling}
+\begin{itemize}
+  \item More difficult to do.
+  \item Adds more servers and distributes traffic among them.
+\end{itemize}
+\end{minipage}
+
+\subsection{DNS and Load Balancing}
+
+\begin{center}
+\begin{tikzpicture}[node distance=12mm and 16mm, font=\small]
+  \node[box] (u) {User};
+  \node[box, right=24mm of u] (dns2) {DNS};
+  \node[lbnode, below right=13mm and 20mm of u] (lb) {Load\\Balancer};
+  \node[smallbox, right=24mm of lb, yshift=8mm] (s1) {Server 1};
+  \node[smallbox, right=24mm of lb, yshift=-8mm] (s2) {Server 2};
+
+  \draw[arr] (u) to[bend left=18] node[above]{web address} (dns2);
+  \draw[arr] (dns2) to[bend left=18] node[below]{public IP} (u);
+  \draw[arr] (u) -- node[below left]{public IP} (lb);
+  \draw[arr] (lb) -- node[above]{private IP} (s1);
+  \draw[arr] (lb) -- node[below]{private IP} (s2);
+\end{tikzpicture}
+\end{center}
+
+\newpage
+
+\section{Data Replication and Sharding}
+
+\subsection{Leader--Follower Architecture}
+\begin{itemize}
+  \item Replicate the data tier using a leader--follower architecture.
+  \item If a follower fails, it is not a problem.
+  \item If the leader fails, promoting a follower to leader is difficult.
+\end{itemize}
+
+% The handwriting appears to say: "Shard the DB so that it serves as an index."
+% This line is kept close to the original wording so it is easy to edit if needed.
+Shard the DB so that it serves as an index. This is also called \textbf{partitioning}. Determining the partition key is crucial.
+
+\section{Improving Response Time}
+
+Serve images and static content through a \textbf{CDN}. Infrequently used items should not be cached.
+
+\section{Cache Tier}
+
+Different caching strategies are available.
+
+\begin{itemize}
+  \item \textbf{Read-through:} check the cache; if the item is not present, fetch it from the database and store it in the cache.
+  \item \textbf{Expiration policy:} staleness is a concern.
+  \item \textbf{Eviction policy:} LRU, LFU, etc.
+\end{itemize}
+
+\section{Evolving the Architecture}
+
+\begin{center}
+\begin{tikzpicture}[node distance=10mm and 14mm, font=\small]
+  \node[box] (client) {Client\\(phone / laptop)};
+  \node[box, left=of client] (dns3) {DNS};
+  \node[box, right=22mm of client] (cdn) {CDN};
+  \node[lbnode, below=14mm of client] (lb2) {Load\\Balancer};
+  \node[smallbox, below left=13mm and 10mm of lb2] (ws1) {Server 1};
+  \node[smallbox, below right=13mm and 10mm of lb2] (ws2) {Server 2};
+  \node[smallbox, below=13mm of ws1, xshift=-8mm] (db1) {DB};
+  \node[smallbox, below=13mm of ws2, xshift=-8mm] (db2) {DB};
+  \node[smallbox, right=11mm of db2] (cache) {Cache};
+  \node[smallbox, right=15mm of cache] (nosql) {NoSQL\\(for scaling\\storage)};
+
+  \draw[arr] (dns3) -- node[above]{IP address} (client);
+  \draw[biarr] (client) -- (cdn);
+  \draw[arr] (client) -- node[right]{IP address} (lb2);
+  \draw[arr] (lb2) -- (ws1);
+  \draw[arr] (lb2) -- (ws2);
+  \draw[arr] (ws1) -- (db1);
+  \draw[arr] (ws2) -- (db2);
+  \draw[arr] (ws2) -- (cache);
+  \draw[arr] (ws2) -- (nosql);
+  \draw[arr] (db1) -- (cache);
+  \draw[arr] (db2) -- (cache);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item Move to \textbf{stateless web tiers}.
+  \item Add \textbf{data centers} for faster retrieval of data.
+  \item Use a \textbf{message queue} for asynchronous processing.
+\end{itemize}
+
+\end{document}
